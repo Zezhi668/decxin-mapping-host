@@ -1,0 +1,28 @@
+{
+  "repository": "https://github.com/HuajianUP/Photo-SLAM",
+  "commit": "f8bfb2f0809c003ccc3fd577dc43c576fcafa4ac",
+  "integration": "CMake target decxin_stereo_inertial; runner maintained beside upstream source; inline public System::SaveAtlasToConfiguredFile wrapper around existing serialization",
+  "runtime": {
+    "cuda": "11.8",
+    "libtorch": "2.0.1+cu118 cxx11 ABI",
+    "opencv": "4.8.0 with CUDA and contrib",
+    "gpu_architecture": "sm_86"
+  },
+  "gaussian_configuration": "decxin_gaussian.yaml derives from upstream EuRoC stereo config with DECXIN disparity range, earlier initialization and inactive geometric densification",
+  "configuration_fix": "Optimization.densify_from_iter_ matches the key actually read by upstream gaussian_mapper.cpp",
+  "atlas_save_changes": "Ported stable Map/MapPoint cleanup snapshots and empty-reference guard from workspace SI; reset atlas backups for each export; export sparse metadata after cleanup",
+  "memory_changes": [
+    "gaussian_mapper.cpp: invalidate shuffled container indices after training keyframe culling and drop removed views from active-view usage logging",
+    "decxin_gaussian.yaml: enable native-matched training-view culling"
+  ],
+  "diskchungs": {
+    "repository": "https://github.com/leggedrobotics/DiskChunGS",
+    "commit": "f179f372bcde0f2f20a9ce8fe4369c045c621b67",
+    "mode": "offline final native stereo-inertial keyframe poses; live scale-refinement handler is unimplemented",
+    "tensorrt": "8.6.1.6 CUDA11.8 extracted under isolated prefix",
+    "active_gaussians_target": 500000,
+    "chunk_size_m": 2.0,
+    "integration": "prepare_diskchungs.py plus decxin_diskchungs.cpp; synchronous external poses, configurable training iterations per input (8 baseline, 32 refinement), keyframe tensor eviction after each input",
+    "compatibility": "Optimizer-state key helper selects string or TensorImpl pointer to match the actual LibTorch optimizer map; current build uses LibTorch 2.0.1+cu118 cxx11 ABI"
+  }
+}
