@@ -6,6 +6,16 @@
 
 *上图取自 Lab2 地图建成时保存的渲染结果。视角对应第 195 个关键帧的右目相机，该帧的双目图像留作评估。归档预览 `model/previews/offline_039.png` 的左栏是相机实拍图，中栏是模型渲染图。首页展示的是中栏原始的 640 × 512 RGB 图像。* [归档预览、模型与首页图像的 SHA-256 校验值](docs/benchmark/lab2/measurements.json)
 
+<a name="remote-monitor"></a>
+
+## 远程监视器演示
+
+![Lab2 远程监视器截图。左侧是工作台和货架的三维高斯渲染画面，绿色线条是相机轨迹，右侧是监视器控制面板。](docs/images/web-viewer.png)
+
+工作站上的监视服务载入了同一张 Lab2 地图，右侧面板显示 `632,836 Gaussians`。在 `Recorded camera` 中选择编号 `24`，即可从第 25 个关键帧的位置查看实验室。绿色细线连接双目惯性系统记录的相机位置。
+
+截图直接取自工作站上的浏览器客户端。本次使用已保存的位姿，右栏的 `Localization unavailable` 表示截图时没有实时定位输入。 [打开 1600 × 1000 原图](docs/images/web-viewer.png?raw=1) · [主机监视器程序](offline/view_mission.py)
+
 <a name="lab2-benchmark"></a>
 
 ## Lab2 性能与画质实测
