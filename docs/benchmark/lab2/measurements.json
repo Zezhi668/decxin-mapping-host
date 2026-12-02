@@ -1,0 +1,139 @@
+{
+  "scene": "Lab2",
+  "pipeline": "OpenCV StereoSGBM 3-way with fixed-pose DN-Splatter and CUDA gsplat",
+  "host": {
+    "cpu": "Intel Core i5-14600KF",
+    "logical_cpus": 20,
+    "host_ram_gib": 31.100116729736328,
+    "gpu": "GeForce RTX 3090 24 GiB",
+    "driver": "570.133.20",
+    "cuda_runtime": "11.8",
+    "os": "Ubuntu 20.04.6 LTS"
+  },
+  "stereo_pairs": 456,
+  "resolution_wh": [
+    640,
+    512
+  ],
+  "train_views": 820,
+  "heldout_views": 92,
+  "training_steps": 30000,
+  "gaussians": 632836,
+  "gaussian_ply_sha256": "0161ae632ffa1a3068076a95a6297e14f6a8fabfd18bd18d920d047cb740721d",
+  "gaussian_ply_bytes": 156944859,
+  "camera_and_split_sha256": "db8eb90b3ff8f9494f0562165da233830a76856506302ad348130581eeae40e2",
+  "stages": {
+    "select": {
+      "wall_s": 0.15,
+      "average_logical_cores": 0.9333333333333335,
+      "mean_board_gpu_util_pct": 9.0,
+      "peak_tree_pss_mib": 6.248046875,
+      "peak_job_gpu_mib": 0
+    },
+    "depth": {
+      "wall_s": 16.84,
+      "average_logical_cores": 2.2161520190023754,
+      "mean_board_gpu_util_pct": 16.525722825790663,
+      "peak_tree_pss_mib": 97.5205078125,
+      "peak_job_gpu_mib": 0
+    },
+    "prepare": {
+      "wall_s": 48.24,
+      "average_logical_cores": 1.0669568822553896,
+      "mean_board_gpu_util_pct": 20.050012533456854,
+      "peak_tree_pss_mib": 143.62890625,
+      "peak_job_gpu_mib": 0
+    },
+    "train": {
+      "wall_s": 783.92,
+      "average_logical_cores": 3.2485840391876724,
+      "mean_board_gpu_util_pct": 87.31133798464646,
+      "peak_tree_pss_mib": 4781.0458984375,
+      "peak_job_gpu_mib": 1938.0
+    },
+    "review": {
+      "wall_s": 8.49,
+      "average_logical_cores": 0.9988221436984688,
+      "mean_board_gpu_util_pct": 5.090451440638624,
+      "peak_tree_pss_mib": 1352.181640625,
+      "peak_job_gpu_mib": 820.0
+    },
+    "package": {
+      "wall_s": 0.35,
+      "average_logical_cores": 1.0000000000000002,
+      "mean_board_gpu_util_pct": 18.0,
+      "peak_tree_pss_mib": 3.41796875,
+      "peak_job_gpu_mib": 0
+    },
+    "score": {
+      "wall_s": 7.79,
+      "average_logical_cores": 1.1604621309370988,
+      "mean_board_gpu_util_pct": 9.446913359498545,
+      "peak_tree_pss_mib": 976.123046875,
+      "peak_job_gpu_mib": 850.0
+    }
+  },
+  "delivery": {
+    "wall_s": 857.99,
+    "wall_with_scores_s": 865.78,
+    "user_and_system_cpu_s": 2644.39,
+    "average_logical_cores": 3.0820755486660683,
+    "mean_board_gpu_util_pct": 81.28472101382921,
+    "peak_job_gpu_mib": 1938.0,
+    "peak_board_mib": 3605.875,
+    "peak_process_tree_pss_mib": 4781.0458984375,
+    "peak_worker_rss_mib": 4507.5859375,
+    "board_energy_wh": 68.74755777777773
+  },
+  "stages_in_delivery": [
+    "select",
+    "depth",
+    "prepare",
+    "train",
+    "review",
+    "package"
+  ],
+  "scope": "One host run from posed rectified keyframes through core Gaussian reference packaging. Capture, SI replay, transfer, deployment and demo route registration were outside the delivery clock. Scoring was timed separately.",
+  "quality": {
+    "psnr_db": {
+      "mean": 26.202533075363725,
+      "p10": 21.859714966214746,
+      "median": 26.16201176105796,
+      "p90": 30.39506455220257
+    },
+    "ssim": {
+      "mean": 0.8440643073778082,
+      "p10": 0.7289995976727432,
+      "median": 0.8697008963812665,
+      "p90": 0.9295903900589407
+    },
+    "lpips_alex_v01": {
+      "mean": 0.23896768219445064,
+      "p10": 0.15941818952560424,
+      "median": 0.2235937863588333,
+      "p90": 0.33661948740482334
+    }
+  },
+  "homepage_render": {
+    "image": "docs/images/lab2-dn-splatter-render.png",
+    "sha256": "695b14c9a82ffc6c3771532ecbe5ad199bc6c70b7501c8d165ef7fba2bb1bd09",
+    "source_archive_file": "model/previews/offline_039.png",
+    "source_archive_sha256": "b1a216a8f0ec581e1fb0547a6a66f6111c856c93b6a876f04c826dd978bbf845",
+    "source_panel": "middle RGB Gaussian render",
+    "source_crop_xyxy_half_open": [
+      640,
+      0,
+      1280,
+      512
+    ],
+    "source_view": "images/000194_right.png",
+    "source_split": "held out",
+    "scored_float_psnr_db": 26.23293324204515,
+    "archived_uint8_psnr_db": 26.16120024341309,
+    "native_resolution_wh": [
+      640,
+      512
+    ],
+    "pixel_sha256_rgb_uint8": "7a43255e6df537faec6486837ed01754418ac9cc7948cedb3333672c681719de"
+  }
+}

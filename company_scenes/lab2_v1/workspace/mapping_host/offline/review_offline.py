@@ -275,10 +275,13 @@ def main():
     frames = [frames[i] for i in indices]
     if not frames:
         raise ValueError('No withheld validation views')
+    depth_status = dataset/'DepthStatus.json'
+    depth_model = json.loads(depth_status.read_text()).get('model') if depth_status.is_file() else None
+    depth_reference = f'Multiview-filtered {depth_model or "stereo"} depth estimates (metres)'
     review = {'pose_frame_consistent': True, 'frame_verification': verification,
               'resources': resources, 'gaussians': count, 'checkpoint': str(checkpoints[-1]),
               'heldout_pair_policy': 'Both stereo cameras excluded from training and seed fusion',
-              'depth_reference': 'Filtered FoundationStereo estimates, not surveyed ground truth',
+              'depth_reference': depth_reference,
               'pose_optimization': bool(status.get('pose_optimization', False)),
               'dense_camera_review': camera_review,
               'model': evaluate(ply, dataset, frames, run/'previews', 'offline')}

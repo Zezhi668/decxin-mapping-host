@@ -8,6 +8,7 @@ open3d==0.18.0
 pymeshlab==2023.12.post2
 rerun-sdk<0.20
 scipy
+scikit-image==0.25.2
 plyfile
 natsort
 ninja

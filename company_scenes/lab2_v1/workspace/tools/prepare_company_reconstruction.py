@@ -82,7 +82,7 @@ def main():
     imported = import_reference(sparse, output/'keyframes', output/'reference', si['map_id'], si['init_kf_id'])
     result = dict(scene=args.scene, bag=str(bag), settings_sha256=digest(bag/'decxin/decxin_slam.yaml'),
                   sparse_run=str(sparse), **imported, gaussian_trained=False,
-                  next_step='Copy reference/ to the GPU workstation and run mapping_host/offline/run_pipeline.sh with --constrained')
+                  next_step='Copy reference/ and the matching ORBvoc.txt to the mapping host. Run offline/run_pipeline.sh with the dataset, native and new experiment directories.')
     (output/'Prepared.json').write_text(json.dumps(result, indent=2)+'\n')
     marker.unlink()
     print(json.dumps(result, indent=2))

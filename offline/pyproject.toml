@@ -9,7 +9,7 @@ description = "Frozen ORB-reference stereo depth and Gaussian mapping adapters"
 requires-python = ">=3.10"
 
 [tool.setuptools]
-py-modules = ["decxin_dn", "geometry", "prepare_dataset", "infer_depth", "train_offline", "review_offline"]
+py-modules = ["decxin_dn", "geometry", "prepare_dataset", "infer_depth", "infer_sgbm", "train_offline", "review_offline"]
 
 [project.entry-points."nerfstudio.method_configs"]
 decxin_dn = "decxin_dn:decxin_dn"
