@@ -1,18 +1,90 @@
 # DECXIN 离线建图服务端
 
-本项目将已标定的双目相机与 IMU 录制数据转换为 ORB 特征地图、相机轨迹和彩色点云。完整流程在 **RTX 3090 Linux 服务器**上生成可在浏览器中查看和交付的彩色参考包。已有带位姿的双目关键帧时，也可在 CPU 上生成独立的彩色点云。
+本项目从已标定的 DECXIN 双目相机与 IMU 录制生成可在浏览器中展示的三维高斯地图，也可融合独立的彩色点云。
 
 由 **Zezhi668** 维护 DECXIN 集成、建图与验收流程。 [维护者 GitHub 主页](https://github.com/Zezhi668)
 
-## 成品预览
+## 公司演示工作流
+
+演示交付物是可从不同视角浏览的 **DN-Splatter 三维高斯地图（3DGS）**。StereoSGBM 和 FoundationStereo 都只负责从左右图像估计深度。彩色 TSDF 点云是可选的几何检查产物，训练 3DGS 可以直接从双目图像、位姿和深度开始。回环在上游 ORB-SLAM3 双目惯性建图时处理，后续高斯训练固定这些位姿。
+
+Lab2 的 PSNR、SSIM 和 LPIPS 排名来自三张 DN-Splatter 地图在 92 张留出照片上的渲染。历史 TSDF 点云融合时使用过这些照片，报告将点云作为视觉对照。
+
+```mermaid
+flowchart LR
+    bag["OPi 录制<br/>双目图像、IMU、标定"] --> si["SI 回放和校正<br/>Atlas、位姿、左右图像"]
+    si --> depth["双目深度<br/>商用 FoundationStereo 待接入"]
+    depth --> train["过滤深度、计算法线<br/>CUDA 训练 DN-Splatter"]
+    train --> bundle["打包高斯地图<br/>返回 OPi 展示"]
+    si -.-> cloud["可选几何预览<br/>CPU StereoSGBM + TSDF"]
+```
+
+| 步骤与设备 | 需要什么 | 生成什么 |
+| --- | --- | --- |
+| 1. OPi 录制 | DECXIN 左右相机、IMU 和本机标定配置 | 一个已正常结束的 ROS 2 bag。保留 `metadata.yaml`、全部 `*.db3` 分片和 `decxin/decxin_slam.yaml` |
+| 2. OPi 或已装 SI 的工作站回放、估计位姿并校正图像 | 完整 bag、配套 ROS 2 Humble / SI 运行环境、建图用的 `ORBvoc.txt` | `Prepared.json`、`keyframes/`。`reference/dataset/` 内有 `left/`、`right/`、`stereo.csv`、`orbslam3.yaml`、`export_manifest.json`。`reference/native/` 内有 `Map.osa`、`map_*_KeyFrameTrajectory.txt` 和 `SIImport.json` |
+| 3. 建图主机选择关键帧并估计双目深度 | 同次导出的 `reference/dataset/` 和 `reference/native/`，以及选定的深度模型 | 实验目录的 `dataset/selection.json`、每帧左右目的 `dataset/raw_depth/<id>_{left,right}.npy`（米）、`dataset/DepthStatus.json` |
+| 4. 建图主机准备训练数据 | 上一步的深度、校正 RGB、内参、基线和相机位姿 | `dataset/images/`、过滤后的 `depths/`、`normals/`、初始点 `seed_points.ply`、相机与训练/留出划分 `transforms.json`、`DatasetReview.json`，均在实验的 `dataset/` 内 |
+| 5. NVIDIA GPU 训练并复核 DN-Splatter | 完整的实验 `dataset/`、PyTorch、CUDA 和 gsplat | `model/point_cloud.ply`（优化后的高斯，包含尺度、旋转、不透明度和颜色）、`model/RunStatus.json`、`model/Review.json` |
+| 6. 建图主机打包 | 同一份 `reference/`、已复核的 `model/`、同一本 `ORBvoc.txt`、场景名与本次录制的路线起止秒数 | 可交付的整个场景目录，含 `gaussian/point_cloud.ply`、`atlas/Map.osa`、`poses/`、`trajectories/demo/`、`reference_bundle.json`、`ReturnReady.json` 和 `SHA256SUMS` |
+| 7. OPi 部署与浏览 | 完整场景包、相同词汇表和已安装的公司查看器 | 注册后的场景和浏览器 WebGL 视图。浏览器所在设备负责绘制高斯，建图主机仅在制作新地图时需要 |
+
+**两次传输即可完成交接。** 从 OPi 向建图主机传完整的 `reference/`，第一次同时传 SI 实际使用的 `ORBvoc.txt`。词汇表相同时可以复用。建图主机向 OPi 返回步骤 6 的整个场景目录。已收到 `reference/dataset/` 和 `reference/native/` 的团队可以从步骤 3 开始。只收到原始 bag 的团队先完成步骤 2。若改用另一套深度模型，沿用同一份图像、Atlas 和位姿，在新实验目录重新生成深度、训练数据、高斯和交付包。
+
+### 商用 FoundationStereo 与 8 GB OPi5 Plus
+
+公司指定的商用模型以 NVIDIA NGC **FoundationStereo `deployable_v2.0`** 为例。NVIDIA 将该发行版列为可商用，适用 NVIDIA Open Model License。仓库安装器固定的是研究版 ViT-L `.pth`。NGC 提供固定输入的 ONNX 文件（高 × 宽为 320 × 736 或 576 × 960）。当前脚本使用研究版模型接口和校验值，商用 ONNX 需要单独接入。适配时须对左右图使用相同的缩放和填充，将视差换回原始图像像素，校验左右一致性，再用同尺度的焦距和基线换算以米为单位的深度。应记录实际模型文件和版本，重新测量该模型的资源与成图质量。 [NGC 模型卡及许可](https://catalog.ngc.nvidia.com/orgs/nvidia/tao/models/foundationstereo) · [商用版文件列表](https://catalog.ngc.nvidia.com/orgs/nvidia/tao/models/foundationstereo/deployable_v2.0/file-browser) · [研究版许可](https://github.com/NVlabs/FoundationStereo/blob/6e8806816b533e4d13ddbb95ffa907b797060a62/LICENSE)
+
+Lab2 的 456 对 640 × 512 图像在 Intel i5-14600KF 上，**单独计算双向 StereoSGBM 深度**用时 16.84 秒，进程树峰值主存 97.5 MiB（PSS）。另一条 **StereoSGBM 加 3 cm TSDF 点云融合**的 CPU 流程用时 24.23 秒，进程峰值常驻内存 3.81 GiB（RSS）。两组均从已定位的关键帧开始。前者逐对处理，后者还须在内存中维护随场景扩大而增长的体素地图。OPi5 Plus 的 ARM CPU 可承担 StereoSGBM。8 GB 板上整段融合的耗时和内存余量尚待实机确认，宜先结束录制与回放，再离线融合。
+
+**演示现场可以只放 OPi。** 在共享的 NVIDIA 主机上离线生成高斯包，送回 OPi 提供本地网页服务。OPi5 Plus 的 RK3588 配备 Mali-G610 GPU 和 Rockchip NPU，当前 DN-Splatter 训练依赖 CUDA gsplat。板载 6 TOPS 是 NPU 指标，现有 StereoSGBM 和高斯训练都不调用它。若要求 OPi 独立完成采集到新地图训练的全过程，现有软件栈只能在板上完成其中的 CPU 环节。 [Orange Pi 5 Plus 硬件手册](https://orangepi.net/wp-content/uploads/2023/07/OrangePi_5_Plus_RK3588_user-manual_v1.5.1.pdf) · [gsplat](https://github.com/nerfstudio-project/gsplat) · [Open3D ARM64 支持](https://www.open3d.org/docs/0.18.0/arm.html)
+
+### 从录制到可浏览的高斯包
+
+在已安装公司 SI 运行环境的工作区中执行采集和导出。以下用 `decxin_01` 举例，实际使用与相机对应的标定配置。已有完整 bag 时直接执行 `prepare_company_reconstruction.py`。已有 `reference/` 时直接移交建图主机。
+
+```bash
+source /opt/ros/humble/setup.bash
+bash tools/record_company_scene.sh --scene lab2_new --calibration-profile decxin_01 \
+  --output /data/bags/lab2_new
+# 用 Ctrl+C 结束录制，等待生成 metadata.yaml 后再回放
+python3 tools/prepare_company_reconstruction.py /data/bags/lab2_new \
+  --scene lab2_new --output /data/lab2_prepared
+```
+
+将 `/data/lab2_prepared/reference/` 完整复制到建图主机项目的 `datasets/lab2/reference/`，并将 SI 使用的词汇表放到 `datasets/lab2/ORBvoc.txt`。以下命令用于复现**研究版深度基线**。请先按下文安装 CUDA 和 Conda 环境，并运行 `bash offline/install.sh`。三个位置参数选择 `quality` 配置，运行 30,000 步。商用模型的接入位置为上表步骤 3。
+
+```bash
+reference="$PWD/datasets/lab2/reference"
+experiment="$PWD/runs/lab2_new_3dgs"
+scene_tools="$PWD/company_scenes/lab2_v1/workspace/tools"
+bash offline/run_pipeline.sh "$reference/dataset" "$reference/native" "$experiment"
+
+# 45–165.8 秒只适用于本例。新录制应填写相对于首个有 IMU 覆盖曝光的实际路线区间。
+offline/train-env/bin/python "$scene_tools/finish_company_reconstruction.py" \
+  --reference "$reference" --dense-run "$experiment/model" \
+  --vocabulary "$PWD/datasets/lab2/ORBvoc.txt" --scene lab2_new \
+  --start 45 --end 165.8 --output "$PWD/references/lab2_new"
+```
+
+将整个 `references/lab2_new/` 复制到 OPi 的公司 SI 工作区 `maps/lab2_new/`。在该工作区中，查看器和场景服务已停止时，使用新场景名注册并启动网页服务。
+
+```bash
+python3 tools/demo_scene.py register lab2_new --bundle maps/lab2_new --live-only
+bash tools/start_company_viewer.sh --scene lab2_new
+```
+
+在办公电脑浏览器打开 `http://<OPi地址>:8080/?scene=lab2_new`。重新打开已注册的场景时直接启动查看器即可。
+
+## 可选的彩色点云预览
 
 ![DECXIN 网页查看器中的 Lab2 彩色点云。绿色线条为录制相机轨迹，右侧为点云和相机查看控件。](docs/images/web-viewer.png)
 
 Lab2 彩色参考包在 DECXIN 网页查看器中的实际截图。图中选用了 `Full 2 cm` 点云，并开启了录制相机轨迹。右侧可切换点云密度、调整点大小，并从选中的关键帧查看场景。
 
-## 选择建图流程
+## 彩色点云的两种生成方式
 
-两条流程都用双目深度和彩色 TSDF 融合生成点云。按手上的输入和要交付的结果选择。
+以下两条流程都用双目深度和彩色 TSDF 融合生成点云。需要检查表面采样、几何覆盖或复现历史点云演示时，可按输入选择。
 
 | 手上的输入与目标 | 操作顺序 | 最终产物 |
 | --- | --- | --- |
@@ -40,10 +112,10 @@ flowchart TB
 
 ## 1. 下载项目
 
-使用已获得仓库访问权限的 GitHub 账号，点击仓库首页的 **Code → Download ZIP**，或者在服务器上配置 GitHub SSH 密钥后克隆。
+点击仓库首页的 **Code → Download ZIP**，或在主机上通过 HTTPS 克隆公开仓库。
 
 ```bash
-git clone git@github.com:Zezhi668/decxin-mapping-host.git
+git clone https://github.com/Zezhi668/decxin-mapping-host.git
 cd decxin-mapping-host
 ```
 
@@ -225,7 +297,7 @@ bash offline/run_reference_color.sh datasets/company_stereo \
 
 ## 6. 浏览器检查与交付
 
-浏览器读取第 5 节生成的 `references/company_color/`，显示页面顶部截图中的彩色点云和录制相机轨迹。交付时保留整个参考包，便于接收方核对 Atlas、轨迹和点云的身份与校验值。
+浏览器读取第 5 节生成的 `references/company_color/`，显示“可选的彩色点云预览”中的点云和录制相机轨迹。交付时保留整个参考包，便于接收方核对 Atlas、轨迹和点云的身份与校验值。
 
 | 结果 | 路径 |
 | --- | --- |
